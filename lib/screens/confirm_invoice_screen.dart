@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
@@ -7,6 +8,8 @@ import '../models/seller.dart';
 
 import '../services/pdf_service.dart';
 import 'seller_details_screen.dart';
+import '../models/stored_invoice.dart';
+import '../services/invoice_history_service.dart';
 
 class ConfirmInvoiceScreen extends StatelessWidget {
   final Seller seller;
@@ -88,29 +91,77 @@ class ConfirmInvoiceScreen extends StatelessWidget {
 
             const Spacer(),
 
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: FilledButton(
-                onPressed: () async {
-                  final invoice = Invoice(
-                    invoiceNumber:
-                        'INV-${DateTime.now().millisecondsSinceEpoch}',
-                    date: DateTime.now(),
-                    customerName: '',
-                    customerMobile: '',
-                    items: items,
-                  );
+            Column(
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: () async {
+                      final invoice = Invoice(
+                        invoiceNumber:
+                            'INV-${DateTime.now().millisecondsSinceEpoch}',
+                        date: DateTime.now(),
+                        customerName: '',
+                        customerMobile: '',
+                        items: items,
+                      );
 
-                  final pdfData = await PdfService.generateInvoicePdf(
-                    invoice: invoice,
-                    seller: seller,
-                  );
+                      final pdfBytes = await PdfService.generateInvoicePdf(
+                        invoice: invoice,
+                        seller: seller,
+                      );
 
-                  await Printing.layoutPdf(onLayout: (_) => pdfData);
-                },
-                child: const Text('Confirm & Generate'),
-              ),
+                      await Printing.layoutPdf(onLayout: (_) => pdfBytes);
+                    },
+                    child: const Text('Preview Invoice'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      final invoice = Invoice(
+                        invoiceNumber:
+                            'INV-${DateTime.now().millisecondsSinceEpoch}',
+                        date: DateTime.now(),
+                        customerName: '',
+                        customerMobile: '',
+                        items: items,
+                      );
+
+                      final pdfBytes = await PdfService.generateInvoicePdf(
+                        invoice: invoice,
+                        seller: seller,
+                      );
+
+                      final file = await PdfService.savePdfToTemp(
+                        pdfBytes: pdfBytes,
+                        fileName: '${invoice.invoiceNumber}.pdf',
+                      );
+
+                      // 🔐 SAVE TO HISTORY
+                      await InvoiceHistoryService.saveInvoice(
+                        StoredInvoice(
+                          invoiceNumber: invoice.invoiceNumber,
+                          date: invoice.date,
+                          total: invoice.grandTotal,
+                          pdfPath: file.path,
+                        ),
+                      );
+
+                      // 📤 SHARE
+                      await Printing.sharePdf(
+                        bytes: await file.readAsBytes(),
+                        filename: file.path.split('/').last,
+                      );
+                    },
+                    child: const Text('Share Invoice'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

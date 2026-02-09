@@ -3,6 +3,7 @@ import 'seller_details_screen.dart';
 import 'package:flutter/material.dart';
 import '../models/invoice_item.dart';
 import 'confirm_invoice_screen.dart';
+import 'invoice_history_screen.dart';
 
 class CreateInvoiceScreen extends StatefulWidget {
   const CreateInvoiceScreen({super.key});
@@ -85,7 +86,20 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Invoice')),
+      appBar: AppBar(
+        title: const Text('Create Invoice'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.history),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const InvoiceHistoryScreen()),
+              );
+            },
+          ),
+        ],
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

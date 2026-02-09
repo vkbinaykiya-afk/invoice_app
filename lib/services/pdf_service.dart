@@ -3,6 +3,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../models/invoice.dart';
 import '../models/seller.dart';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 
 class PdfService {
   static Future<Uint8List> generateInvoicePdf({
@@ -69,6 +71,16 @@ class PdfService {
         ),
       ],
     );
+  }
+
+  static Future<File> savePdfToTemp({
+    required Uint8List pdfBytes,
+    required String fileName,
+  }) async {
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/$fileName');
+    await file.writeAsBytes(pdfBytes);
+    return file;
   }
 
   static pw.Widget _customerSection(Invoice invoice) {
