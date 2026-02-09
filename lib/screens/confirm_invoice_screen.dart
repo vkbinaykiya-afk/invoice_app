@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
-import '../models/seller.dart';
+import 'package:printing/printing.dart';
+
+import '../models/invoice.dart';
 import '../models/invoice_item.dart';
+import '../models/seller.dart';
+
+import '../services/pdf_service.dart';
 import 'seller_details_screen.dart';
 
 class ConfirmInvoiceScreen extends StatelessWidget {
@@ -32,23 +37,15 @@ class ConfirmInvoiceScreen extends StatelessWidget {
               title: 'Seller Details',
               trailing: TextButton(
                 onPressed: () async {
-                  final invoice = Invoice(
-                    invoiceNumber:
-                        'INV-${DateTime.now().millisecondsSinceEpoch}',
-                    date: DateTime.now(),
-                    customerName: '', // wire later if needed
-                    customerMobile: '', // wire later if needed
-                    items: items,
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          SellerDetailsScreen(existingSeller: seller),
+                    ),
                   );
-
-                  final pdfData = await PdfService.generateInvoicePdf(
-                    invoice: invoice,
-                    seller: seller,
-                  );
-
-                  await Printing.layoutPdf(onLayout: (_) => pdfData);
+                  Navigator.pop(context, true);
                 },
-
                 child: const Text('Edit'),
               ),
               child: Column(
@@ -95,8 +92,22 @@ class ConfirmInvoiceScreen extends StatelessWidget {
               width: double.infinity,
               height: 48,
               child: FilledButton(
-                onPressed: () {
-                  Navigator.pop(context); // PDF step next
+                onPressed: () async {
+                  final invoice = Invoice(
+                    invoiceNumber:
+                        'INV-${DateTime.now().millisecondsSinceEpoch}',
+                    date: DateTime.now(),
+                    customerName: '',
+                    customerMobile: '',
+                    items: items,
+                  );
+
+                  final pdfData = await PdfService.generateInvoicePdf(
+                    invoice: invoice,
+                    seller: seller,
+                  );
+
+                  await Printing.layoutPdf(onLayout: (_) => pdfData);
                 },
                 child: const Text('Confirm & Generate'),
               ),
