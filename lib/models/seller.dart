@@ -1,6 +1,6 @@
 class Seller {
   final String businessName;
-  final String gstin; // optional
+  final String? gstin; // optional
   final String address;
   final String state;
 

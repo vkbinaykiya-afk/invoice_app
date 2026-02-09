@@ -1,5 +1,8 @@
+import '../services/seller_service.dart';
+import 'seller_details_screen.dart';
 import 'package:flutter/material.dart';
 import '../models/invoice_item.dart';
+import 'confirm_invoice_screen.dart';
 
 class CreateInvoiceScreen extends StatefulWidget {
   const CreateInvoiceScreen({super.key});
@@ -34,6 +37,41 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
 
     if (item != null) {
       _addItem(item);
+    }
+  }
+
+  Future<void> _generateInvoice() async {
+    final seller = await SellerService.getSeller();
+
+    if (seller == null) {
+      final savedSeller = await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SellerDetailsScreen()),
+      );
+      if (savedSeller == null) return;
+    }
+
+    final sellerConfirmed = await SellerService.getSeller();
+    if (sellerConfirmed == null) return;
+
+    final confirmed = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ConfirmInvoiceScreen(
+          seller: sellerConfirmed,
+          items: _items,
+          subtotal: subtotal,
+          gstTotal: gstTotal,
+          grandTotal: grandTotal,
+        ),
+      ),
+    );
+
+    if (confirmed == true) {
+      // PDF generation comes next
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Invoice confirmed')));
     }
   }
 
@@ -117,6 +155,15 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                   _totalRow('GST', gstTotal),
                   const Divider(),
                   _totalRow('Total', grandTotal, bold: true),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: FilledButton(
+                      onPressed: _items.isEmpty ? null : _generateInvoice,
+                      child: const Text('Generate Invoice'),
+                    ),
+                  ),
                 ],
               ),
             ),
