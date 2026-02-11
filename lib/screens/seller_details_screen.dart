@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/seller.dart';
 import '../services/seller_service.dart';
+import 'create_invoice_screen.dart';
+import '../services/firestore_seller_service.dart';
 
 class SellerDetailsScreen extends StatefulWidget {
   final Seller? existingSeller;
@@ -46,7 +48,6 @@ class _SellerDetailsScreenState extends State<SellerDetailsScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-
     final seller = Seller(
       businessName: _nameCtrl.text.trim(),
       gstin: _gstCtrl.text.trim().isEmpty ? null : _gstCtrl.text.trim(),
@@ -54,9 +55,12 @@ class _SellerDetailsScreenState extends State<SellerDetailsScreen> {
       state: _state,
     );
 
-    await SellerService.saveSeller(seller);
+    await FirestoreSellerService.saveSeller(seller);
     if (!mounted) return;
-    Navigator.pop(context, seller);
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => CreateInvoiceScreen()),
+    );
   }
 
   @override

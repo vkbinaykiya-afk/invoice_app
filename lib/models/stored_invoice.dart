@@ -1,31 +1,39 @@
 class StoredInvoice {
   final String invoiceNumber;
-  final DateTime date;
-  final double total;
-  final String pdfPath;
+  final String customerName;
+  final String customerMobile;
+  final double grandTotal;
+  final DateTime createdAt;
+  final List<int> pdfBytes;
 
   StoredInvoice({
     required this.invoiceNumber,
-    required this.date,
-    required this.total,
-    required this.pdfPath,
+    required this.customerName,
+    required this.customerMobile,
+    required this.grandTotal,
+    required this.createdAt,
+    required this.pdfBytes,
   });
 
   Map<String, dynamic> toJson() {
     return {
       'invoiceNumber': invoiceNumber,
-      'date': date.toIso8601String(),
-      'total': total,
-      'pdfPath': pdfPath,
+      'customerName': customerName,
+      'customerMobile': customerMobile,
+      'grandTotal': grandTotal,
+      'createdAt': createdAt.toIso8601String(),
+      'pdfBytes': pdfBytes,
     };
   }
 
   factory StoredInvoice.fromJson(Map<String, dynamic> json) {
     return StoredInvoice(
       invoiceNumber: json['invoiceNumber'],
-      date: DateTime.parse(json['date']),
-      total: json['total'],
-      pdfPath: json['pdfPath'],
+      customerName: json['customerName'],
+      customerMobile: json['customerMobile'],
+      grandTotal: json['grandTotal'],
+      createdAt: DateTime.parse(json['createdAt']),
+      pdfBytes: List<int>.from(json['pdfBytes'] ?? []),
     );
   }
 }

@@ -11,9 +11,12 @@ import '../models/invoice.dart';
 import '../services/pdf_service.dart';
 import '../services/invoice_history_service.dart';
 import '../services/customer_service.dart';
-import '../services/customer_service.dart';
 import '../models/customer.dart';
 import '../services/invoice_number_service.dart';
+import '../models/stored_invoice.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../services/firestore_seller_service.dart';
+import '../screens/login_screen.dart';
 
 class CreateInvoiceScreen extends StatefulWidget {
   const CreateInvoiceScreen({super.key});
@@ -28,49 +31,15 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
   final _customerNameCtrl = TextEditingController();
   final _customerMobileCtrl = TextEditingController();
 
+  // 👇 ADD THESE HERE
+  List<Customer> _suggestedCustomers = [];
+  bool _showSuggestions = false;
+
   double get subtotal => _items.fold(0, (sum, item) => sum + item.amount);
 
   double get gstTotal => _items.fold(0, (sum, item) => sum + item.gstAmount);
 
   double get grandTotal => subtotal + gstTotal;
-  void _onCustomerMobileChanged(String value) async {
-    if (value.length < 3) return;
-
-    final customers = await CustomerService.getCustomers();
-
-    final matches = customers.where((c) => c.mobile.startsWith(value));
-
-    if (matches.isEmpty) return;
-    if (!mounted) return;
-
-    final selected = await showModalBottomSheet<Customer>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (_) {
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: matches.map((customer) {
-            return ListTile(
-              title: Text(
-                customer.name.isNotEmpty ? customer.name : 'Unnamed customer',
-              ),
-              subtitle: Text(customer.mobile),
-              onTap: () => Navigator.pop(context, customer),
-            );
-          }).toList(),
-        );
-      },
-    );
-
-    if (selected != null) {
-      setState(() {
-        _customerMobileCtrl.text = selected.mobile;
-        _customerNameCtrl.text = selected.name;
-      });
-    }
-  }
 
   void _addItem(InvoiceItem item) {
     setState(() {
@@ -87,6 +56,8 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
   }
 
   Future<void> _openAddItemScreen() async {
+    // Remove keyboard focus before navigation
+    FocusScope.of(context).unfocus();
     final item = await Navigator.push<InvoiceItem>(
       context,
       MaterialPageRoute(builder: (context) => const AddItemScreen()),
@@ -147,7 +118,36 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Create Invoice'),
+        centerTitle: false,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Text(
+              'InvEZ',
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
+                color: Color.fromARGB(
+                  255,
+                  49,
+                  85,
+                  233,
+                ), // 👈 cool premium color
+              ),
+            ),
+            SizedBox(height: 2),
+            Text(
+              'Simple GST Billing',
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.black54,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.history),
@@ -158,9 +158,10 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
               );
             },
           ),
+
           TextButton(
             onPressed: () async {
-              final seller = await SellerService.getSeller();
+              final seller = await FirestoreSellerService.getSeller();
               await Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -170,172 +171,238 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
             },
             child: const Text('Edit seller'),
           ),
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () async {
+              await FirebaseAuth.instance.signOut();
+
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (_) => LoginScreen()),
+                (route) => false,
+              );
+            },
+          ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            TextField(
-              controller: _customerMobileCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: 'Customer mobile',
-                hintText: '10-digit mobile number',
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.arrow_drop_down),
-                  onPressed: _openCustomerPicker,
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              TextField(
+                controller: _customerMobileCtrl,
+                keyboardType: TextInputType.phone,
+                onChanged: (value) async {
+                  if (value.length < 3) {
+                    setState(() {
+                      _showSuggestions = false;
+                      _suggestedCustomers = [];
+                    });
+                    return;
+                  }
+
+                  final matches = await CustomerService.searchByMobile(value);
+
+                  setState(() {
+                    _suggestedCustomers = matches;
+                    _showSuggestions = true;
+                  });
+                },
+                decoration: InputDecoration(
+                  labelText: 'Customer mobile',
+                  hintText: '10-digit mobile number',
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.arrow_drop_down),
+                    onPressed: _openCustomerPicker,
+                  ),
                 ),
               ),
-              onChanged: _onCustomerMobileChanged,
-            ),
 
-            const SizedBox(height: 12),
-            TextField(
-              controller: _customerNameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Customer name (optional)',
-                border: OutlineInputBorder(),
+              if (_showSuggestions && _suggestedCustomers.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.black12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _suggestedCustomers.length,
+                    itemBuilder: (context, index) {
+                      final c = _suggestedCustomers[index];
+                      return ListTile(
+                        title: Text(c.name),
+                        subtitle: Text(c.mobile),
+                        onTap: () {
+                          _customerMobileCtrl.text = c.mobile;
+                          _customerNameCtrl.text = c.name;
+                          setState(() => _showSuggestions = false);
+                        },
+                      );
+                    },
+                  ),
+                ),
+
+              const SizedBox(height: 12),
+              TextField(
+                controller: _customerNameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Customer name (optional)',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-            TextButton.icon(
-              onPressed: _openAddItemScreen,
-              icon: const Icon(Icons.add),
-              label: const Text('Add item'),
-            ),
+              TextButton.icon(
+                onPressed: _openAddItemScreen,
+                icon: const Icon(Icons.add),
+                label: const Text('Add item'),
+              ),
 
-            const SizedBox(height: 20),
+              const SizedBox(height: 20),
 
-            const SizedBox(height: 12),
+              const SizedBox(height: 12),
 
-            Expanded(
-              child: _items.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'No items added yet',
-                        style: TextStyle(color: Colors.black54),
+              Expanded(
+                child: _items.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'No items added yet',
+                          style: TextStyle(color: Colors.black54),
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: _items.length,
+                        itemBuilder: (context, index) {
+                          final item = _items[index];
+                          return ListTile(
+                            title: Text(item.name),
+                            subtitle: Text(
+                              'Qty ${item.qty} × ₹${item.rate} | GST ${item.gstPercent}%',
+                            ),
+                            trailing: Text(
+                              '₹${item.total.toStringAsFixed(2)}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    )
-                  : ListView.builder(
-                      itemCount: _items.length,
-                      itemBuilder: (context, index) {
-                        final item = _items[index];
-                        return ListTile(
-                          title: Text(item.name),
-                          subtitle: Text(
-                            'Qty ${item.qty} × ₹${item.rate} | GST ${item.gstPercent}%',
-                          ),
-                          trailing: Text(
-                            '₹${item.total.toStringAsFixed(2)}',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-            const SizedBox(height: 12),
+              ),
+              const SizedBox(height: 12),
 
-            SafeArea(
-              top: false,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.black12),
-                ),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _totalRow('Subtotal', subtotal),
-                    _totalRow('GST', gstTotal),
-                    const Divider(),
-                    _totalRow('Total', grandTotal, bold: true),
+              SafeArea(
+                top: false,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.black12),
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _totalRow('Subtotal', subtotal),
+                      _totalRow('GST', gstTotal),
+                      const Divider(),
+                      _totalRow('Total', grandTotal, bold: true),
 
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 16),
 
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: FilledButton(
-                        onPressed: _items.isEmpty
-                            ? null
-                            : () async {
-                                // Auto-save customer (B2C)
-                                if (_customerMobileCtrl.text
-                                    .trim()
-                                    .isNotEmpty) {
-                                  await CustomerService.upsertCustomer(
-                                    name: _customerNameCtrl.text.trim(),
-                                    mobile: _customerMobileCtrl.text.trim(),
-                                  );
-                                }
-
-                                // 👇 keep your existing confirm logic EXACTLY as-is
-                                final seller = await SellerService.getSeller();
-                                if (seller == null) return;
-                                final invoiceNumber =
-                                    await InvoiceNumberService.generate(seller);
-                                final invoice = Invoice(
-                                  invoiceNumber: invoiceNumber,
-                                  date: DateTime.now(),
-                                  customerName: _customerNameCtrl.text.trim(),
-                                  customerMobile: _customerMobileCtrl.text
-                                      .trim(),
-                                  items: List.from(_items),
-                                );
-
-                                final pdfBytes =
-                                    await PdfService.generateInvoicePdf(
-                                      invoice: invoice,
-                                      seller: seller,
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: FilledButton(
+                          onPressed: _items.isEmpty
+                              ? null
+                              : () async {
+                                  // Auto-save customer (B2C)
+                                  if (_customerMobileCtrl.text
+                                      .trim()
+                                      .isNotEmpty) {
+                                    await CustomerService.upsertCustomer(
+                                      name: _customerNameCtrl.text.trim(),
+                                      mobile: _customerMobileCtrl.text.trim(),
                                     );
+                                  }
 
-                                await InvoiceHistoryService.saveInvoice(
-                                  invoice: invoice,
-                                  pdfBytes: pdfBytes,
-                                );
-
-                                final shouldShare = await showDialog<bool>(
-                                  context: context,
-                                  builder: (_) => AlertDialog(
-                                    title: const Text('Invoice generated'),
-                                    content: const Text(
-                                      'Your invoice has been saved.\nDo you want to share it now?',
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.pop(context, false),
-                                        child: const Text('Later'),
-                                      ),
-                                      FilledButton(
-                                        onPressed: () =>
-                                            Navigator.pop(context, true),
-                                        child: const Text('Share'),
-                                      ),
-                                    ],
-                                  ),
-                                );
-
-                                if (shouldShare == true) {
-                                  await Printing.sharePdf(
-                                    bytes: pdfBytes,
-                                    filename: '${invoice.invoiceNumber}.pdf',
+                                  // 👇 keep your existing confirm logic EXACTLY as-is
+                                  final seller =
+                                      await FirestoreSellerService.getSeller();
+                                  if (seller == null) return;
+                                  final invoiceNumber =
+                                      await InvoiceNumberService.generate(
+                                        seller,
+                                      );
+                                  final invoice = Invoice(
+                                    invoiceNumber: invoiceNumber,
+                                    date: DateTime.now(),
+                                    customerName: _customerNameCtrl.text.trim(),
+                                    customerMobile: _customerMobileCtrl.text
+                                        .trim(),
+                                    items: List.from(_items),
                                   );
-                                }
 
-                                resetInvoice();
-                              },
-                        child: const Text('Confirm Invoice'),
+                                  final pdfBytes =
+                                      await PdfService.generateInvoicePdf(
+                                        invoice: invoice,
+                                        seller: seller,
+                                      );
+
+                                  await InvoiceHistoryService.saveInvoice(
+                                    StoredInvoice(
+                                      invoiceNumber: invoice.invoiceNumber,
+                                      customerName: invoice.customerName,
+                                      customerMobile: invoice.customerMobile,
+                                      grandTotal: invoice.grandTotal,
+                                      createdAt: DateTime.now(),
+                                      pdfBytes: pdfBytes,
+                                    ),
+                                  );
+                                  final shouldShare = await showDialog<bool>(
+                                    context: context,
+                                    builder: (_) => AlertDialog(
+                                      title: const Text('Invoice generated'),
+                                      content: const Text(
+                                        'Your invoice has been saved.\nDo you want to share it now?',
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, false),
+                                          child: const Text('Later'),
+                                        ),
+                                        FilledButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, true),
+                                          child: const Text('Share'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+
+                                  if (shouldShare == true) {
+                                    await Printing.sharePdf(
+                                      bytes: pdfBytes,
+                                      filename: '${invoice.invoiceNumber}.pdf',
+                                    );
+                                  }
+
+                                  resetInvoice();
+                                },
+                          child: const Text('Confirm Invoice'),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

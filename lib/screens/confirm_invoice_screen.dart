@@ -10,23 +10,25 @@ import '../services/pdf_service.dart';
 import 'seller_details_screen.dart';
 import '../models/stored_invoice.dart';
 import '../services/invoice_history_service.dart';
+import '../services/sku_service.dart';
+import '../models/sku.dart';
 
 class ConfirmInvoiceScreen extends StatelessWidget {
   final Seller seller;
   final List<InvoiceItem> items;
-  final double subtotal;
-  final double gstTotal;
-  final double grandTotal;
+  final VoidCallback onInvoiceCompleted;
 
   const ConfirmInvoiceScreen({
     super.key,
     required this.seller,
     required this.items,
-    required this.subtotal,
-    required this.gstTotal,
-    required this.grandTotal,
+    required this.onInvoiceCompleted,
   });
+  double get subtotal => items.fold(0, (sum, item) => sum + item.amount);
 
+  double get gstTotal => items.fold(0, (sum, item) => sum + item.gstAmount);
+
+  double get grandTotal => subtotal + gstTotal;
   @override
   Widget build(BuildContext context) {
     return Scaffold(

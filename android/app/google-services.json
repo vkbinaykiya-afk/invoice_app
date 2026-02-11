@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "826077878945",
+    "project_id": "invez-55ad8",
+    "storage_bucket": "invez-55ad8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:826077878945:android:15e749dbdd1b1447fd2ee0",
+        "android_client_info": {
+          "package_name": "com.example.invoice_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlL3TxJDO6U79qo-mF-Kk6SASUOxfl_uM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
